@@ -3,7 +3,7 @@
  * Plugin Name:       CronEngine: Real Cron Scheduler
  * Plugin URI:        https://cronengine.com/wordpress-cron
  * Description:       Runs WP-Cron on a real schedule. CronEngine calls your site on time, so scheduled posts, emails and backups no longer wait for a visitor.
- * Version:           1.0.0
+ * Version:           1.0.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            CronEngine
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CRONENGINE_VERSION', '1.0.0' );
+define( 'CRONENGINE_VERSION', '1.0.2' );
 define( 'CRONENGINE_FILE', __FILE__ );
 define( 'CRONENGINE_DIR', plugin_dir_path( __FILE__ ) );
 

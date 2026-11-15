@@ -42,14 +42,92 @@ final class CronEngine_State {
 		);
 	}
 
+	/**
+	 * The site key, or '' when there is none or it belongs to another site.
+	 *
+	 * A copied site carries the original's key in its database. That key is
+	 * never handed out here, so nothing on the copy can act for the original.
+	 */
 	public static function key() {
+		return self::is_copy() ? '' : self::stored_key();
+	}
+
+	/** The key as stored, whichever site it belongs to. */
+	public static function stored_key() {
 		$key = get_option( self::KEY_OPTION, '' );
 
 		return is_string( $key ) && 0 === strpos( $key, 'cew_' ) ? $key : '';
 	}
 
+	/** Connected, and this is the site that was connected. */
 	public static function is_connected() {
-		return '' !== self::key();
+		return '' !== self::stored_key() && ! self::is_copy();
+	}
+
+	/**
+	 * Whether this site carries the connection of another address.
+	 *
+	 * That happens when a site is copied (to staging, or as the start of a new
+	 * site) or moved to another address. CronEngine only calls the address that
+	 * was connected, so here WordPress keeps running cron on visits.
+	 */
+	public static function is_copy() {
+		if ( '' === self::stored_key() ) {
+			return false;
+		}
+
+		$connected = (string) self::get()['site_url'];
+		if ( '' === $connected ) {
+			return false;
+		}
+
+		// The raw option as well as the filtered address, so a plugin that
+		// rewrites site_url() per language or domain is not taken for a copy.
+		foreach ( array( self::current_url(), (string) get_option( 'siteurl' ) ) as $address ) {
+			if ( self::same_address( $connected, $address ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** The address that was connected, without the scheme. */
+	public static function connected_label() {
+		return self::label( (string) self::get()['site_url'] );
+	}
+
+	/**
+	 * This site's address, as CronEngine should call it.
+	 *
+	 * The scheme follows the admin: CronEngine only sends the connect code back
+	 * to an admin page on the same scheme, host and port as the site, and with
+	 * FORCE_SSL_ADMIN on an http site the admin is https.
+	 */
+	public static function current_url() {
+		return set_url_scheme( untrailingslashit( site_url() ), (string) wp_parse_url( admin_url(), PHP_URL_SCHEME ) );
+	}
+
+	/** An address for display: no scheme, no trailing slash. */
+	public static function label( $url ) {
+		return untrailingslashit( (string) preg_replace( '#^https?://#i', '', (string) $url ) );
+	}
+
+	/**
+	 * Whether two addresses are the same site.
+	 *
+	 * http and https, a leading "www." and a trailing slash do not count: a
+	 * site that moved to https is still the same site. Another host, port or
+	 * folder does: that is a staging copy, a new site, or a move.
+	 */
+	private static function same_address( $a, $b ) {
+		$normalise = static function ( $url ) {
+			$url = strtolower( self::label( trim( (string) $url ) ) );
+
+			return 0 === strpos( $url, 'www.' ) ? substr( $url, 4 ) : $url;
+		};
+
+		return '' !== $normalise( $b ) && $normalise( $a ) === $normalise( $b );
 	}
 
 	/**
@@ -86,6 +164,10 @@ final class CronEngine_State {
 
 	/** Note that CronEngine just called wp-cron.php. */
 	public static function record_call() {
+		if ( ! self::is_connected() ) {
+			return;
+		}
+
 		$state = self::get();
 		if ( $state['called'] && time() - (int) $state['last_call'] < self::CALL_RESOLUTION ) {
 			return;

@@ -6,15 +6,22 @@
  * loses nothing. Deleting it tells CronEngine to delete the site's job, so it
  * does not keep calling a site that no longer expects it, and removes every
  * option, transient and user setting the plugin wrote.
+ *
+ * On a copied site the connection belongs to the address it was copied from,
+ * so CronEngine is not told anything: deleting the plugin from a staging copy
+ * must never disconnect the live site.
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-$cronengine_key = get_option( 'cronengine_key', '' );
+require_once __DIR__ . '/includes/class-cronengine-state.php';
 
-if ( is_string( $cronengine_key ) && 0 === strpos( $cronengine_key, 'cew_' ) ) {
+// Empty on a copy, so only the site that was connected disconnects.
+$cronengine_key = CronEngine_State::key();
+
+if ( '' !== $cronengine_key ) {
 	$cronengine_url = defined( 'CRONENGINE_APP_URL' ) ? CRONENGINE_APP_URL : 'https://cronengine.com';
 
 	// Best effort and short: an uninstall must not hang on a slow network.

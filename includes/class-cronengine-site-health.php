@@ -44,6 +44,20 @@ final class CronEngine_Site_Health {
 			);
 		}
 
+		if ( CronEngine_State::is_copy() ) {
+			return $result + array(
+				'status'      => 'recommended',
+				'label'       => __( 'This site is a copy of another site connected to CronEngine', 'cronengine' ),
+				'description' => '<p>' . esc_html(
+					sprintf(
+						/* translators: %s: the address the site was copied from */
+						__( 'Its CronEngine connection belongs to %s, so here WordPress runs cron on visits. Connect this site to give it its own schedule.', 'cronengine' ),
+						CronEngine_State::connected_label()
+					)
+				) . '</p>',
+			);
+		}
+
 		if ( CronEngine_State::is_connected() ) {
 			$result['badge']['color'] = 'orange';
 

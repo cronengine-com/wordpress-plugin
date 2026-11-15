@@ -45,20 +45,50 @@ final class CronEngine_Api {
 	}
 
 	public static function site() {
-		return self::request( 'GET', 'site', null, CronEngine_State::key() );
+		return self::signed( 'GET', 'site', null, CronEngine_State::key() );
 	}
 
 	public static function set_interval( $minutes ) {
-		return self::request( 'POST', 'interval', array( 'minutes' => (int) $minutes ), CronEngine_State::key() );
+		return self::signed( 'POST', 'interval', array( 'minutes' => (int) $minutes ), CronEngine_State::key() );
 	}
 
 	public static function disconnect() {
-		return self::request( 'POST', 'disconnect', array(), CronEngine_State::key() );
+		return self::signed( 'POST', 'disconnect', array(), CronEngine_State::key() );
+	}
+
+	/**
+	 * Disconnect the address this site was copied or moved from.
+	 *
+	 * The one call that uses a key belonging to another address, and only after
+	 * the admin confirmed that the site was moved, not copied.
+	 */
+	public static function disconnect_old_address() {
+		return self::signed( 'POST', 'disconnect', array(), CronEngine_State::stored_key() );
 	}
 
 	/** Where an admin goes to connect. */
 	public static function connect_url( array $params ) {
 		return CRONENGINE_APP_URL . '/connect/wordpress?' . http_build_query( $params, '', '&', PHP_QUERY_RFC3986 );
+	}
+
+	/**
+	 * A call made with the site key. Without one (not connected, or this site is
+	 * a copy) nothing is sent: CronEngine would only answer that the key is
+	 * missing, and the plugin would take that for a disconnect.
+	 */
+	private static function signed( $method, $endpoint, $body, $key ) {
+		if ( '' === $key ) {
+			return self::result(
+				false,
+				0,
+				'no_key',
+				CronEngine_State::is_copy()
+					? __( 'This site is a copy of another connected site. Connect it first to give it its own cron job.', 'cronengine' )
+					: __( 'This site is not connected to CronEngine.', 'cronengine' )
+			);
+		}
+
+		return self::request( $method, $endpoint, $body, $key );
 	}
 
 	private static function request( $method, $endpoint, $body, $key ) {

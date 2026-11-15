@@ -33,6 +33,7 @@ final class CronEngine_Admin {
 		add_action( 'admin_post_cronengine_connect', array( __CLASS__, 'start_connect' ) );
 		add_action( 'admin_post_cronengine_interval', array( __CLASS__, 'change_interval' ) );
 		add_action( 'admin_post_cronengine_disconnect', array( __CLASS__, 'disconnect' ) );
+		add_action( 'admin_post_cronengine_moved', array( __CLASS__, 'moved' ) );
 		add_action( 'admin_post_cronengine_forget', array( __CLASS__, 'forget' ) );
 		add_action( 'admin_post_cronengine_dismiss', array( __CLASS__, 'dismiss' ) );
 
@@ -93,27 +94,51 @@ final class CronEngine_Admin {
 		return add_query_arg( array_merge( array( 'page' => self::PAGE ), $args ), admin_url( 'tools.php' ) );
 	}
 
-	/**
-	 * The address CronEngine calls, with the same scheme as the admin.
-	 *
-	 * CronEngine only sends the code back to an admin page on the same scheme,
-	 * host and port as the site. With FORCE_SSL_ADMIN on an http site, the
-	 * admin is https while site_url() says http, so the site is sent as https:
-	 * it has to answer there for its own admin to work at all.
-	 */
-	private static function site_url() {
-		return set_url_scheme( untrailingslashit( site_url() ), (string) wp_parse_url( admin_url(), PHP_URL_SCHEME ) );
-	}
-
 	// ---------------------------------------------------------------------
 	// Actions
 	// ---------------------------------------------------------------------
 
-	/** Connect: remember a state and a verifier, and send the admin to CronEngine. */
+	/**
+	 * Connect: remember a state and a verifier, and send the admin to CronEngine.
+	 *
+	 * On a copied site the connection it carries is dropped first. It belongs
+	 * to the address it was copied from, which keeps it.
+	 */
 	public static function start_connect() {
 		self::guard( 'cronengine_connect' );
 
-		$site_url = self::site_url();
+		if ( CronEngine_State::is_copy() ) {
+			CronEngine_State::forget();
+		}
+
+		self::send_to_connect();
+	}
+
+	/**
+	 * The site was moved, not copied: delete the old address's connection in
+	 * CronEngine, so it stops calling an address that is gone, then connect
+	 * this one.
+	 */
+	public static function moved() {
+		self::guard( 'cronengine_moved' );
+
+		if ( ! CronEngine_State::is_copy() ) {
+			self::back( '' );
+		}
+
+		$result = CronEngine_Api::disconnect_old_address();
+
+		// Already gone on CronEngine's side is as good as deleted.
+		if ( ! $result['ok'] && 401 !== $result['status'] ) {
+			self::back( 'moved_failed', $result['message'] );
+		}
+
+		CronEngine_State::forget();
+		self::send_to_connect();
+	}
+
+	private static function send_to_connect() {
+		$site_url = CronEngine_State::current_url();
 		$state    = wp_generate_password( 40, false );
 		$verifier = wp_generate_password( 64, false );
 
@@ -210,6 +235,12 @@ final class CronEngine_Admin {
 	public static function disconnect() {
 		self::guard( 'cronengine_disconnect' );
 
+		// A copy only lets go of what it carries. The original stays connected.
+		if ( CronEngine_State::is_copy() ) {
+			CronEngine_State::forget();
+			self::back( 'copy_cleared' );
+		}
+
 		$result = CronEngine_Api::disconnect();
 
 		// Already gone on CronEngine's side is as good as disconnected.
@@ -288,8 +319,19 @@ final class CronEngine_Admin {
 		?>
 		<div class="notice notice-info">
 			<p>
-				<strong><?php esc_html_e( 'CronEngine is installed.', 'cronengine' ); ?></strong>
-				<?php esc_html_e( 'Connect it to run WP-Cron on a real schedule instead of waiting for visitors.', 'cronengine' ); ?>
+				<?php if ( CronEngine_State::is_copy() ) : ?>
+					<strong><?php esc_html_e( 'This site is a copy.', 'cronengine' ); ?></strong>
+					<?php
+					printf(
+						/* translators: %s: the address the site was copied from, for example "example.com" */
+						esc_html__( 'Its CronEngine connection belongs to %s, so here WordPress runs cron on visits. Connect this site to give it its own schedule.', 'cronengine' ),
+						'<strong>' . esc_html( CronEngine_State::connected_label() ) . '</strong>'
+					);
+					?>
+				<?php else : ?>
+					<strong><?php esc_html_e( 'CronEngine is installed.', 'cronengine' ); ?></strong>
+					<?php esc_html_e( 'Connect it to run WP-Cron on a real schedule instead of waiting for visitors.', 'cronengine' ); ?>
+				<?php endif; ?>
 			</p>
 			<p>
 				<a class="button button-primary" href="<?php echo esc_url( self::page_url() ); ?>"><?php esc_html_e( 'Set up CronEngine', 'cronengine' ); ?></a>
@@ -344,11 +386,81 @@ final class CronEngine_Admin {
 
 		if ( CronEngine_State::is_connected() ) {
 			self::render_connected( $status, $error );
+		} elseif ( CronEngine_State::is_copy() ) {
+			self::render_copy();
 		} else {
 			self::render_intro();
 		}
 
 		echo '</div>';
+	}
+
+	/**
+	 * A copied or moved site. It carries another address's connection, which
+	 * is never used here. Connecting gives it its own; the moved case also
+	 * removes the old one, after a clear warning.
+	 */
+	private static function render_copy() {
+		$old = CronEngine_State::connected_label();
+		$new = CronEngine_State::label( CronEngine_State::current_url() );
+		?>
+		<div class="cronengine-card">
+			<div class="cronengine-head">
+				<div>
+					<p class="cronengine-eyebrow"><?php esc_html_e( 'Copied site', 'cronengine' ); ?></p>
+					<h2><?php echo esc_html( $new ); ?></h2>
+				</div>
+				<span class="cronengine-badge cronengine-badge-warning"><?php esc_html_e( 'Not connected', 'cronengine' ); ?></span>
+			</div>
+
+			<p class="cronengine-lead">
+				<?php
+				printf(
+					/* translators: %s: the address the site was copied from, for example "example.com" */
+					esc_html__( 'This site was copied from %s and still carries its CronEngine connection. CronEngine only calls that address, so here WordPress runs cron on visits, as it normally would.', 'cronengine' ),
+					'<strong>' . esc_html( $old ) . '</strong>'
+				);
+				?>
+			</p>
+			<p class="cronengine-muted">
+				<?php
+				printf(
+					/* translators: %s: the address the site was copied from */
+					esc_html__( 'Nothing you do here changes %s. It keeps its own connection and schedule.', 'cronengine' ),
+					esc_html( $old )
+				);
+				?>
+			</p>
+
+			<div class="cronengine-connect">
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="cronengine_connect">
+					<?php wp_nonce_field( 'cronengine_connect' ); ?>
+					<button type="submit" class="cronengine-button"><?php esc_html_e( 'Connect this site', 'cronengine' ); ?></button>
+				</form>
+				<p class="cronengine-muted"><?php esc_html_e( 'Gives this site its own cron job in CronEngine.', 'cronengine' ); ?></p>
+			</div>
+
+			<div class="cronengine-section cronengine-moved">
+				<h3><?php esc_html_e( 'Moved this site instead of copying it?', 'cronengine' ); ?></h3>
+				<p class="cronengine-muted">
+					<?php
+					printf(
+						/* translators: %s: the old address */
+						esc_html__( 'If %s no longer exists, remove its connection too, so CronEngine stops calling the old address. Then this site is connected.', 'cronengine' ),
+						esc_html( $old )
+					);
+					?>
+				</p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+					data-cronengine-confirm="<?php echo esc_attr( sprintf( /* translators: %s: the old address */ __( 'Only do this if %s is gone or no longer uses CronEngine. Its cron job in CronEngine is deleted. Continue?', 'cronengine' ), $old ) ); ?>">
+					<input type="hidden" name="action" value="cronengine_moved">
+					<?php wp_nonce_field( 'cronengine_moved' ); ?>
+					<button type="submit" class="button"><?php esc_html_e( 'Remove the old connection and connect this site', 'cronengine' ); ?></button>
+				</form>
+			</div>
+		</div>
+		<?php
 	}
 
 	private static function render_intro() {
@@ -405,7 +517,7 @@ final class CronEngine_Admin {
 		$job      = is_array( $status ) && isset( $status['job'] ) && is_array( $status['job'] ) ? $status['job'] : null;
 		$state    = CronEngine_State::get();
 		$overdue  = CronEngine_State::is_overdue();
-		$label    = isset( $status['site_url'] ) ? preg_replace( '#^https?://#', '', (string) $status['site_url'] ) : preg_replace( '#^https?://#', '', (string) $state['site_url'] );
+		$label    = CronEngine_State::label( isset( $status['site_url'] ) ? (string) $status['site_url'] : (string) $state['site_url'] );
 
 		if ( $overdue ) {
 			$badge = array( 'warning', __( 'Safety net on', 'cronengine' ) );
@@ -469,7 +581,8 @@ final class CronEngine_Admin {
 							<?php foreach ( $status['intervals'] as $option ) : ?>
 								<?php $current = (int) $option['minutes'] === (int) $job['interval_minutes']; ?>
 								<button type="submit" name="minutes" value="<?php echo esc_attr( (string) (int) $option['minutes'] ); ?>"
-									class="<?php echo $current ? 'is-current' : ''; ?>" aria-pressed="<?php echo $current ? 'true' : 'false'; ?>" <?php disabled( $current ); ?>>
+									class="<?php echo $current ? 'is-current' : ''; ?>" aria-pressed="<?php echo $current ? 'true' : 'false'; ?>" <?php disabled( $current ); ?>
+									title="<?php echo esc_attr( self::runs_label( (int) $option['minutes'] ) ); ?>">
 									<?php echo esc_html( self::interval_label( (int) $option['minutes'] ) ); ?>
 								</button>
 							<?php endforeach; ?>
@@ -569,6 +682,8 @@ final class CronEngine_Admin {
 			'revoked'           => array( 'warning', __( 'This site was disconnected in CronEngine, so WordPress runs cron on visits again. Connect again to switch back.', 'cronengine' ) ),
 			'error'             => array( 'error', '' !== $detail ? $detail : __( 'Something went wrong. Please try again.', 'cronengine' ) ),
 			'disconnect_failed' => array( 'error', '' !== $detail ? $detail : __( 'Could not disconnect. Please try again.', 'cronengine' ) ),
+			'copy_cleared'      => array( 'success', __( 'The copied connection was removed from this site. The site it was copied from is still connected.', 'cronengine' ) ),
+			'moved_failed'      => array( 'error', '' !== $detail ? $detail : __( 'Could not remove the old connection. Please try again, or use Connect this site.', 'cronengine' ) ),
 		);
 
 		if ( ! isset( $notices[ $key ] ) ) {
@@ -589,12 +704,29 @@ final class CronEngine_Admin {
 		echo '</div>';
 	}
 
+	/**
+	 * What an interval costs from the plan, as CronEngine counts it: a 30-day
+	 * month of calls. Shown on hover, for whoever shares one plan across sites.
+	 */
+	private static function runs_label( $minutes ) {
+		$runs = (int) round( 43200 / max( 1, $minutes ) );
+
+		/* translators: %s: number of runs, for example "720" */
+		return sprintf( _n( 'About %s run a month', 'About %s runs a month', $runs, 'cronengine' ), number_format_i18n( $runs ) );
+	}
+
 	private static function interval_label( $minutes ) {
 		if ( 1 === $minutes ) {
 			return __( 'Every minute', 'cronengine' );
 		}
 		if ( 60 === $minutes ) {
 			return __( 'Every hour', 'cronengine' );
+		}
+		if ( $minutes > 60 && 0 === $minutes % 60 ) {
+			$hours = intdiv( $minutes, 60 );
+
+			/* translators: %d: number of hours */
+			return sprintf( _n( 'Every %d hour', 'Every %d hours', $hours, 'cronengine' ), $hours );
 		}
 
 		/* translators: %d: number of minutes */

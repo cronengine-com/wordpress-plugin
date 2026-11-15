@@ -218,6 +218,15 @@
 	margin: 8px 0 0;
 }
 
+.cronengine-moved {
+	padding-top: 20px;
+	border-top: 1px solid var(--ce-line);
+}
+
+.cronengine-moved form {
+	margin-top: 12px;
+}
+
 .cronengine-segments {
 	display: inline-flex;
 	flex-wrap: wrap;

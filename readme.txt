@@ -4,7 +4,7 @@ Tags: cron, wp-cron, scheduled posts, scheduler, missed schedule
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,7 +17,7 @@ WordPress only checks for scheduled tasks when someone loads a page. On a quiet 
 CronEngine fixes both. It calls your site's `wp-cron.php` on a real schedule from the outside, and the plugin stops page views from starting cron.
 
 * **One click to set up.** Click Connect, sign in or create a free account, and you are back in WordPress with cron running. No wp-config.php edits, no server crontab.
-* **On time.** Every 15 minutes on the free plan, down to every minute on paid plans.
+* **On time.** As often as your plan's monthly runs allow: every 5 minutes fits the free plan, and every minute fits every paid plan. Quiet sites can go as slow as every 3 hours, so one plan covers more of them.
 * **Alerts.** You get an email when your site stops answering, and one when it is back.
 * **Safety net.** If CronEngine ever stops calling, WordPress goes back to running cron on visits by itself, so nothing is skipped.
 * **See it working.** Last run, next run and recent results right in Tools, CronEngine, and a check in Site Health.
@@ -53,7 +53,7 @@ You are sent back to WordPress and cron runs on schedule from then on.
 
 = Do I need a CronEngine account? =
 
-Yes. The free plan is enough for one site every 15 minutes, and no card is needed. You can create the account during setup.
+Yes. The free plan's 10,000 runs a month cover one site every 5 minutes, or five quiet sites every few hours, and no card is needed. You can create the account during setup.
 
 = Does it work on shared hosting? =
 
@@ -71,6 +71,14 @@ That is fine, CronEngine still runs cron. The only difference is that the safety
 
 Yes. Action Scheduler runs from WP-Cron, so its queue is processed on CronEngine's schedule.
 
+= I copy sites to staging, or build new sites from a template. =
+
+That is safe. A copy takes the original's connection along in its database, but the plugin notices that the address changed. On the copy it never uses that connection: WordPress runs cron on visits as usual, and Tools, CronEngine offers to connect the copy as a site of its own. Disconnecting or deleting the plugin on a copy never touches the original.
+
+= I moved my site to a new address. =
+
+Tools, CronEngine shows that the address changed. Choose "Remove the old connection and connect this site": the old address's cron job is deleted in CronEngine and the new address is connected in the same step.
+
 = Does it work on multisite? =
 
 Yes. Connect each site from its own Tools, CronEngine page.
@@ -87,5 +95,22 @@ Some security plugins and firewalls block it. Allow requests with the user agent
 
 == Changelog ==
 
+= 1.0.2 =
+* Slower intervals for quiet sites: every 2 hours and every 3 hours, when your plan offers them.
+* Hover an interval to see how many runs a month it uses, handy when one plan covers several sites.
+
+= 1.0.1 =
+* Copied and moved sites are recognised. A staging copy or a site built from a template no longer uses the original's connection, and disconnecting or deleting the plugin there never touches the original.
+* A moved site can remove its old connection and connect its new address in one step.
+* Site Health and the dashboard reminder say when a site is a copy.
+
 = 1.0.0 =
 * First release.
+
+== Upgrade Notice ==
+
+= 1.0.2 =
+New slower intervals (every 2 and 3 hours) for quiet sites, and the runs each interval uses.
+
+= 1.0.1 =
+Safe for staging copies and sites built from a template: a copy never uses or disconnects the original site's connection.
