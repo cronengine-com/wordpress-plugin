@@ -1,20 +1,20 @@
-/* CronEngine admin page. Scoped to .cronengine so nothing leaks into wp-admin. */
+/*
+ * CronEngine admin page. Scoped to .cronengine so nothing leaks into wp-admin.
+ *
+ * One sheet in WordPress's own colours and controls: the answer on top, then a
+ * row per subject with its name on the left. Orange is only for Connect.
+ */
 
 .cronengine {
-	--ce-orange: #f97316;
-	--ce-orange-dark: #ea580c;
-	--ce-orange-soft: #fff7ed;
-	--ce-ink: #0f172a;
-	--ce-text: #334155;
-	--ce-muted: #64748b;
-	--ce-line: #e2e8f0;
-	--ce-green: #059669;
-	--ce-green-soft: #ecfdf5;
-	--ce-amber: #b45309;
-	--ce-amber-soft: #fffbeb;
-	--ce-red: #dc2626;
-	--ce-red-soft: #fef2f2;
-	max-width: 760px;
+	--ce-ink: #1d2327;
+	--ce-muted: #50575e;
+	--ce-line: #dcdcde;
+	--ce-green: #007017;
+	--ce-amber: #8a5a00;
+	--ce-red: #b32d2e;
+	--ce-brand: #c2410c;
+	--ce-brand-dark: #9a3412;
+	max-width: 860px;
 }
 
 .cronengine-title {
@@ -29,346 +29,92 @@
 	flex-shrink: 0;
 }
 
-.cronengine-card {
-	margin-top: 20px;
+.cronengine-sheet {
+	margin-top: 16px;
+	background: #fff;
+	border: 1px solid var(--ce-line);
+	border-radius: 4px;
+	color: var(--ce-ink);
+}
+
+.cronengine-sheet p {
+	margin: 0 0 10px;
+	max-width: 62ch;
+	font-size: 14px;
+	line-height: 1.55;
+}
+
+.cronengine-sheet .cronengine-muted {
+	color: var(--ce-muted);
+	font-size: 13px;
+}
+
+.cronengine-status > div > :last-child,
+.cronengine-row > div > :last-child {
+	margin-bottom: 0;
+}
+
+/* The answer */
+
+.cronengine-status {
+	display: flex;
+	gap: 14px;
 	padding: 28px;
-	background: #fff;
-	border: 1px solid var(--ce-line);
-	border-radius: 16px;
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-	color: var(--ce-text);
 }
 
-.cronengine-card h2 {
-	margin: 4px 0 0;
+.cronengine-status .dashicons {
+	flex-shrink: 0;
+	width: 32px;
+	height: 32px;
+	font-size: 32px;
+	color: var(--ce-muted);
+}
+
+.cronengine-status.is-good .dashicons { color: var(--ce-green); }
+.cronengine-status.is-warning .dashicons { color: #dba617; }
+.cronengine-status.is-problem .dashicons { color: var(--ce-red); }
+
+.cronengine-status h2 {
+	margin: 0 0 8px;
 	font-size: 22px;
-	line-height: 1.3;
-	font-weight: 700;
+	font-weight: 600;
+	line-height: 32px;
 	color: var(--ce-ink);
-	word-break: break-word;
+	overflow-wrap: anywhere;
 }
 
-.cronengine-card h3 {
-	margin: 0;
-	font-size: 15px;
-	color: var(--ce-ink);
-}
+/* A row per subject */
 
-.cronengine-eyebrow {
-	margin: 0;
-	font-size: 11px;
-	font-weight: 700;
-	letter-spacing: 0.16em;
-	text-transform: uppercase;
-	color: var(--ce-orange);
-}
-
-.cronengine-lead {
-	margin: 12px 0 0;
-	font-size: 14px;
-	line-height: 1.6;
-	color: var(--ce-muted);
-}
-
-.cronengine-muted {
-	color: var(--ce-muted);
-	font-size: 13px;
-}
-
-.cronengine-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-height: 44px;
-	padding: 0 22px;
-	border: 0;
-	border-radius: 12px;
-	background: var(--ce-orange);
-	color: #fff;
-	font-size: 14px;
-	font-weight: 700;
-	cursor: pointer;
-	box-shadow: 0 6px 16px rgba(249, 115, 22, 0.25);
-	transition: background-color 0.15s ease;
-}
-
-.cronengine-button:hover,
-.cronengine-button:focus {
-	background: var(--ce-orange-dark);
-	color: #fff;
-}
-
-.cronengine-button:focus-visible {
-	outline: 2px solid var(--ce-orange-dark);
-	outline-offset: 2px;
-}
-
-.cronengine-footnote {
-	margin-top: 12px;
-	color: var(--ce-muted);
-	font-size: 12px;
-}
-
-.cronengine-head {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 16px;
-}
-
-.cronengine-badge {
-	flex-shrink: 0;
-	padding: 4px 10px;
-	border-radius: 999px;
-	font-size: 12px;
-	font-weight: 700;
-	background: #f1f5f9;
-	color: var(--ce-muted);
-}
-
-.cronengine-badge-success { background: var(--ce-green-soft); color: var(--ce-green); }
-.cronengine-badge-warning { background: var(--ce-amber-soft); color: var(--ce-amber); }
-.cronengine-badge-error   { background: var(--ce-red-soft); color: var(--ce-red); }
-
-.cronengine-alert {
-	margin: 18px 0 0;
-	padding: 12px 14px;
-	border-radius: 12px;
-	background: var(--ce-red-soft);
-	color: var(--ce-red);
-	line-height: 1.5;
-}
-
-.cronengine-alert-warning {
-	background: var(--ce-amber-soft);
-	color: var(--ce-amber);
-}
-
-.cronengine-facts {
+.cronengine-row {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px;
-	margin: 22px 0 0;
+	grid-template-columns: 170px minmax(0, 1fr);
+	gap: 24px;
+	padding: 24px 28px;
+	border-top: 1px solid var(--ce-line);
 }
 
-.cronengine-facts div {
-	padding: 12px 14px;
-	border: 1px solid var(--ce-line);
-	border-radius: 12px;
-}
-
-.cronengine-facts dt {
-	font-size: 11px;
+.cronengine-row h3 {
+	margin: 0;
+	font-size: 14px;
 	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.08em;
-	color: var(--ce-muted);
-}
-
-.cronengine-facts dd {
-	margin: 4px 0 0;
-	font-weight: 600;
+	line-height: 1.55;
 	color: var(--ce-ink);
 }
 
-.cronengine-features {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px;
-	margin: 22px 0 0;
-}
-
-.cronengine-features div {
-	padding: 14px 16px;
-	border-radius: 12px;
-	background: #f8fafc;
-}
-
-.cronengine-features h3 {
-	font-size: 14px;
-}
-
-.cronengine-features p {
-	margin: 4px 0 0;
-	color: var(--ce-muted);
-	line-height: 1.5;
-}
-
-.cronengine-connect {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 16px;
-	margin-top: 24px;
-}
-
-.cronengine-connect p {
-	margin: 0;
-}
-
-.cronengine-section {
-	margin-top: 24px;
-}
-
-.cronengine-section h3 {
-	margin-bottom: 8px;
-}
-
-.cronengine-section .cronengine-muted {
-	margin: 8px 0 0;
-}
-
-.cronengine-moved {
-	padding-top: 20px;
-	border-top: 1px solid var(--ce-line);
-}
-
-.cronengine-moved form {
-	margin-top: 12px;
-}
-
-.cronengine-segments {
-	display: inline-flex;
-	flex-wrap: wrap;
-	padding: 3px;
-	gap: 3px;
-	border-radius: 12px;
-	background: #f1f5f9;
-}
-
-.cronengine-segments button {
-	padding: 8px 14px;
-	border: 0;
-	border-radius: 9px;
-	background: transparent;
-	color: var(--ce-text);
-	font-size: 13px;
+.cronengine-sheet .cronengine-answer {
+	margin-bottom: 4px;
 	font-weight: 600;
-	cursor: pointer;
-	transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.cronengine-segments button:hover {
-	background: #fff;
-	color: var(--ce-ink);
+.cronengine-row form {
+	margin: 0 0 12px;
 }
 
-.cronengine-segments button:focus-visible {
-	outline: 2px solid var(--ce-orange);
-	outline-offset: 1px;
-}
-
-.cronengine-segments button.is-current,
-.cronengine-segments button:disabled {
-	background: #fff;
-	color: var(--ce-orange-dark);
-	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-	cursor: default;
-	opacity: 1;
-}
-
-.cronengine-runs {
-	margin: 8px 0 0;
-	padding: 0;
-	list-style: none;
-	border: 1px solid var(--ce-line);
-	border-radius: 12px;
-	overflow: hidden;
-}
-
-.cronengine-runs li {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	margin: 0;
-	padding: 9px 14px;
-	border-top: 1px solid var(--ce-line);
-}
-
-.cronengine-runs li:first-child {
-	border-top: 0;
-}
-
-.cronengine-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--ce-green);
-	flex-shrink: 0;
-}
-
-.cronengine-runs .is-failed .cronengine-dot {
-	background: var(--ce-red);
-}
-
-.cronengine-run-when {
-	flex: 1;
-}
-
-.cronengine-run-meta {
-	color: var(--ce-muted);
-	font-family: Menlo, Consolas, monospace;
-	font-size: 12px;
-}
-
-.cronengine-safety {
-	margin: 20px 0 0;
-	padding-top: 16px;
-	border-top: 1px solid var(--ce-line);
-	color: var(--ce-muted);
-	font-size: 13px;
-}
-
-.cronengine-more {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 20px;
-	background: var(--ce-orange-soft);
-	border-color: #fed7aa;
-}
-
-.cronengine-more p {
-	margin: 6px 0 0;
-	line-height: 1.5;
-}
-
-.cronengine-more .button {
-	flex-shrink: 0;
-}
-
-.cronengine-disconnect {
-	margin-top: 16px;
-}
-
-/* What works without an account: the verdict, missed posts, scheduled tasks. */
-
-.cronengine-head h2 {
-	margin: 0;
-	font-size: 19px;
-}
-
-.cronengine-eyebrow + h2 {
-	margin-top: 4px;
-	font-size: 22px;
-}
-
-.cronengine-fix {
-	margin: 10px 0 0;
-	font-size: 14px;
-	line-height: 1.6;
-}
-
-.cronengine-actions {
-	margin-top: 16px;
-}
+/* Late posts */
 
 .cronengine-list {
-	margin: 16px 0 0;
-	padding: 0;
-	list-style: none;
-	border: 1px solid var(--ce-line);
-	border-radius: 12px;
+	margin: 4px 0 14px;
+	border-bottom: 1px solid #f0f0f1;
 }
 
 .cronengine-list li {
@@ -377,90 +123,217 @@
 	justify-content: space-between;
 	gap: 16px;
 	margin: 0;
-	padding: 11px 14px;
-	border-top: 1px solid var(--ce-line);
+	padding: 10px 0;
+	border-top: 1px solid #f0f0f1;
 }
 
-.cronengine-list li:first-child {
-	border-top: 0;
-}
-
-.cronengine-list li > div:first-child {
+.cronengine-list li > div {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
 
-.cronengine-list a,
-.cronengine-list strong {
+.cronengine-list li a:not(.button) {
+	font-size: 14px;
 	font-weight: 600;
 }
 
-.cronengine-list strong,
-.cronengine-list li > div > .cronengine-muted {
+.cronengine-list .cronengine-muted {
 	display: block;
 }
 
-.cronengine-list code {
-	padding: 0;
-	background: none;
-	color: var(--ce-muted);
-	font-size: 12px;
-}
-
-.cronengine-list form,
-.cronengine-event-when {
+.cronengine-list form {
 	flex-shrink: 0;
+	margin: 0;
 }
 
-.cronengine-event-when {
-	text-align: right;
-}
+/* On and off */
 
-.cronengine-late {
-	color: var(--ce-amber);
-	font-weight: 700;
-}
-
-.cronengine-rest {
-	margin-top: 12px;
-}
-
-.cronengine-rest summary {
-	cursor: pointer;
-	font-weight: 600;
-	color: var(--ce-ink);
-}
-
-.cronengine-switch {
+.cronengine-row .cronengine-switch {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 20px;
-	margin-top: 22px;
-	padding-top: 18px;
-	border-top: 1px solid var(--ce-line);
+	gap: 12px;
+	margin-top: 18px;
+}
+
+.cronengine-switch button {
+	flex-shrink: 0;
+	width: 36px;
+	height: 20px;
+	margin: 1px 0 0;
+	padding: 2px;
+	border: 1px solid var(--ce-muted);
+	border-radius: 10px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.cronengine-switch button span {
+	display: block;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--ce-muted);
+}
+
+.cronengine-switch button[aria-checked="true"] {
+	border-color: var(--ce-green);
+	background: var(--ce-green);
+}
+
+.cronengine-switch button[aria-checked="true"] span {
+	margin-inline-start: auto;
+	background: #fff;
+}
+
+.cronengine-switch strong {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.cronengine-state {
+	margin-inline-start: 4px;
+	color: var(--ce-muted);
 }
 
 .cronengine-switch p {
-	margin: 4px 0 0;
+	margin: 2px 0 0;
 }
 
-.cronengine-switch .button {
-	flex-shrink: 0;
+/* Tasks and calls */
+
+.cronengine-row summary {
+	width: fit-content;
+	color: #2271b1;
+	cursor: pointer;
+}
+
+.cronengine-row summary:hover {
+	color: #135e96;
+}
+
+.cronengine-table {
+	width: 100%;
+	margin: 4px 0 14px;
+	border-collapse: collapse;
+}
+
+.cronengine-row details .cronengine-table {
+	margin: 12px 0 0;
+}
+
+.cronengine-table th,
+.cronengine-table td {
+	padding: 9px 16px 9px 0;
+	border-bottom: 1px solid #f0f0f1;
+	text-align: start;
+	vertical-align: top;
+}
+
+.cronengine-table th {
+	color: var(--ce-muted);
+	font-weight: 400;
+}
+
+.cronengine-table th:last-child,
+.cronengine-table td:last-child {
+	padding-inline-end: 0;
+}
+
+.cronengine-table td + td {
+	white-space: nowrap;
+}
+
+.cronengine-table code {
+	display: block;
+	padding: 0;
+	background: none;
+	color: #646970;
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+
+.cronengine-table .cronengine-late { color: var(--ce-amber); font-weight: 600; }
+.cronengine-table .cronengine-ok { color: var(--ce-green); font-weight: 600; }
+.cronengine-table .cronengine-failed { color: var(--ce-red); font-weight: 600; }
+
+.cronengine-row .cronengine-runs {
+	margin-top: -9px;
+}
+
+/* How often */
+
+.cronengine-row .cronengine-segments {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.cronengine-segments button {
+	min-height: 32px;
+	padding: 0 12px;
+	border: 1px solid #8c8f94;
+	border-radius: 3px;
+	background: #fff;
+	color: var(--ce-ink);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.cronengine-segments button:hover {
+	background: #f6f7f7;
+}
+
+.cronengine-segments button.is-current {
+	border-color: var(--ce-ink);
+	background: var(--ce-ink);
+	color: #fff;
+	cursor: default;
+}
+
+/* Connect */
+
+.cronengine-row .cronengine-connect {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin: 16px 0;
+}
+
+.cronengine-button {
+	min-height: 40px;
+	padding: 0 18px;
+	border: 0;
+	border-radius: 3px;
+	background: var(--ce-brand);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.cronengine-button:hover {
+	background: var(--ce-brand-dark);
+}
+
+.cronengine-button:focus-visible,
+.cronengine-segments button:focus-visible,
+.cronengine-switch button:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
 }
 
 @media (max-width: 782px) {
-	.cronengine-card {
-		padding: 20px;
+	.cronengine-status {
+		padding: 20px 16px;
 	}
 
-	.cronengine-facts,
-	.cronengine-features {
-		grid-template-columns: 1fr;
+	.cronengine-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+		padding: 20px 16px;
 	}
 
-	.cronengine-more {
-		flex-direction: column;
-		align-items: flex-start;
+	.cronengine-table td + td {
+		white-space: normal;
 	}
 }

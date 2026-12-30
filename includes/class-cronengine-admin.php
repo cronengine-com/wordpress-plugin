@@ -329,6 +329,8 @@ final class CronEngine_Admin {
 			self::notice( $notice );
 		}
 
+		echo '<div class="cronengine-sheet">';
+
 		if ( CronEngine_State::is_connected() ) {
 			self::render_connected( $status, $error );
 		} elseif ( CronEngine_State::is_copy() ) {
@@ -349,8 +351,43 @@ final class CronEngine_Admin {
 		if ( $offer && ! $early ) {
 			self::render_intro();
 		}
+		if ( CronEngine_State::is_connected() ) {
+			self::render_account( $status );
+		}
 
-		echo '</div>';
+		echo '</div></div>';
+	}
+
+	// ---------------------------------------------------------------------
+	// The sheet: one answer on top, then a row per subject
+	// ---------------------------------------------------------------------
+
+	/** @param string $level good, warning, problem or neutral. */
+	public static function status_open( $level, $title ) {
+		$icons = array(
+			'good'    => 'yes-alt',
+			'warning' => 'warning',
+			'problem' => 'dismiss',
+			'neutral' => 'info',
+		);
+		?>
+		<div class="cronengine-status is-<?php echo esc_attr( $level ); ?>">
+			<span class="dashicons dashicons-<?php echo esc_attr( $icons[ $level ] ); ?>" aria-hidden="true"></span>
+			<div>
+				<h2><?php echo esc_html( $title ); ?></h2>
+		<?php
+	}
+
+	public static function status_close() {
+		echo '</div></div>';
+	}
+
+	public static function row_open( $label ) {
+		echo '<section class="cronengine-row"><h3>' . esc_html( $label ) . '</h3><div>';
+	}
+
+	public static function row_close() {
+		echo '</div></section>';
 	}
 
 	/**
@@ -361,110 +398,82 @@ final class CronEngine_Admin {
 	private static function render_copy() {
 		$old = CronEngine_State::connected_label();
 		$new = CronEngine_State::label( CronEngine_State::current_url() );
-		?>
-		<div class="cronengine-card">
-			<div class="cronengine-head">
-				<div>
-					<p class="cronengine-eyebrow"><?php esc_html_e( 'Copied site', 'cronengine' ); ?></p>
-					<h2><?php echo esc_html( $new ); ?></h2>
-				</div>
-				<span class="cronengine-badge cronengine-badge-warning"><?php esc_html_e( 'Not connected', 'cronengine' ); ?></span>
-			</div>
 
-			<p class="cronengine-lead">
+		/* translators: %s: the address of this site */
+		self::status_open( 'neutral', sprintf( __( '%s is not connected', 'cronengine' ), $new ) );
+		?>
+			<p>
 				<?php
 				printf(
 					/* translators: %s: the address the site was copied from, for example "example.com" */
-					esc_html__( 'This site was copied from %s and still carries its CronEngine connection. CronEngine only calls that address, so here WordPress runs cron on visits, as it normally would.', 'cronengine' ),
+					esc_html__( 'This site was copied from %s, and CronEngine only calls that address. Here, scheduled posts and tasks wait for a visitor.', 'cronengine' ),
 					'<strong>' . esc_html( $old ) . '</strong>'
 				);
-				?>
-			</p>
-			<p class="cronengine-muted">
-				<?php
+				echo ' ';
 				printf(
 					/* translators: %s: the address the site was copied from */
-					esc_html__( 'Nothing you do here changes %s. It keeps its own connection and schedule.', 'cronengine' ),
+					esc_html__( 'Nothing you do here changes %s.', 'cronengine' ),
 					esc_html( $old )
 				);
 				?>
 			</p>
-
-			<div class="cronengine-connect">
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<input type="hidden" name="action" value="cronengine_connect">
-					<?php wp_nonce_field( 'cronengine_connect' ); ?>
-					<button type="submit" class="cronengine-button"><?php esc_html_e( 'Connect this site', 'cronengine' ); ?></button>
-				</form>
-				<p class="cronengine-muted"><?php esc_html_e( 'Gives this site its own cron job in CronEngine.', 'cronengine' ); ?></p>
-			</div>
-
-			<div class="cronengine-section cronengine-moved">
-				<h3><?php esc_html_e( 'Moved this site instead of copying it?', 'cronengine' ); ?></h3>
-				<p class="cronengine-muted">
-					<?php
-					printf(
-						/* translators: %s: the old address */
-						esc_html__( 'If %s no longer exists, remove its connection too, so CronEngine stops calling the old address. Then this site is connected.', 'cronengine' ),
-						esc_html( $old )
-					);
-					?>
-				</p>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
-					data-cronengine-confirm="<?php echo esc_attr( sprintf( /* translators: %s: the old address */ __( 'Only do this if %s is gone or no longer uses CronEngine. Its cron job in CronEngine is deleted. Continue?', 'cronengine' ), $old ) ); ?>">
-					<input type="hidden" name="action" value="cronengine_moved">
-					<?php wp_nonce_field( 'cronengine_moved' ); ?>
-					<button type="submit" class="button"><?php esc_html_e( 'Remove the old connection and connect this site', 'cronengine' ); ?></button>
-				</form>
-			</div>
-		</div>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cronengine_connect">
+				<?php wp_nonce_field( 'cronengine_connect' ); ?>
+				<button type="submit" class="cronengine-button"><?php esc_html_e( 'Connect this site', 'cronengine' ); ?></button>
+			</form>
 		<?php
+		self::status_close();
+
+		self::row_open( __( 'Moved, not copied?', 'cronengine' ) );
+		?>
+			<p>
+				<?php
+				printf(
+					/* translators: %s: the old address */
+					esc_html__( 'If %s no longer exists, remove its connection too, so CronEngine stops calling the old address. Then this site is connected.', 'cronengine' ),
+					esc_html( $old )
+				);
+				?>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+				data-cronengine-confirm="<?php echo esc_attr( sprintf( /* translators: %s: the old address */ __( 'Only do this if %s is gone or no longer uses CronEngine. Its cron job in CronEngine is deleted. Continue?', 'cronengine' ), $old ) ); ?>">
+				<input type="hidden" name="action" value="cronengine_moved">
+				<?php wp_nonce_field( 'cronengine_moved' ); ?>
+				<button type="submit" class="button"><?php esc_html_e( 'Remove the old connection and connect this site', 'cronengine' ); ?></button>
+			</form>
+		<?php
+		self::row_close();
 	}
 
 	private static function render_intro() {
+		self::row_open( __( 'Always on time', 'cronengine' ) );
 		?>
-		<div class="cronengine-card cronengine-intro">
-			<h2><?php esc_html_e( 'Run cron on a real schedule', 'cronengine' ); ?></h2>
-			<p class="cronengine-lead">
-				<?php esc_html_e( 'Optional. Connect a free CronEngine account and it calls your site every few minutes, so scheduled posts, emails and backups run on time, even when nobody visits.', 'cronengine' ); ?>
+			<p class="cronengine-answer"><?php esc_html_e( 'Stop depending on visitors', 'cronengine' ); ?></p>
+			<p>
+				<?php esc_html_e( 'CronEngine can call your site every few minutes, day and night. Posts, emails and backups then go out on time, even when nobody visits.', 'cronengine' ); ?>
 			</p>
-
-			<div class="cronengine-features">
-				<div>
-					<h3><?php esc_html_e( 'On time', 'cronengine' ); ?></h3>
-					<p><?php esc_html_e( 'Cron runs on a fixed schedule, not on page views.', 'cronengine' ); ?></p>
-				</div>
-				<div>
-					<h3><?php esc_html_e( 'Alerts', 'cronengine' ); ?></h3>
-					<p><?php esc_html_e( 'An email when your site stops answering.', 'cronengine' ); ?></p>
-				</div>
-				<div>
-					<h3><?php esc_html_e( 'Safety net', 'cronengine' ); ?></h3>
-					<p><?php esc_html_e( 'WordPress takes over again if calls ever stop.', 'cronengine' ); ?></p>
-				</div>
-			</div>
-
-			<div class="cronengine-connect">
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-					<input type="hidden" name="action" value="cronengine_connect">
-					<?php wp_nonce_field( 'cronengine_connect' ); ?>
-					<button type="submit" class="cronengine-button"><?php esc_html_e( 'Connect to CronEngine', 'cronengine' ); ?></button>
-				</form>
-				<p class="cronengine-muted"><?php esc_html_e( 'Free plan, no card needed. Takes about a minute.', 'cronengine' ); ?></p>
-			</div>
-		</div>
-
-		<p class="cronengine-footnote">
-			<?php
-			printf(
-				/* translators: 1: privacy policy link, 2: terms link */
-				esc_html__( 'Connecting sends this site\'s address and name to CronEngine. See the %1$s and %2$s.', 'cronengine' ),
-				'<a href="' . esc_url( CRONENGINE_APP_URL . '/privacy-policy' ) . '" target="_blank" rel="noopener">' . esc_html__( 'privacy policy', 'cronengine' ) . '</a>',
-				'<a href="' . esc_url( CRONENGINE_APP_URL . '/terms' ) . '" target="_blank" rel="noopener">' . esc_html__( 'terms', 'cronengine' ) . '</a>'
-			);
-			?>
-		</p>
+			<p>
+				<?php esc_html_e( 'You also get an email when your site stops answering. If CronEngine ever stops calling, WordPress takes over again by itself.', 'cronengine' ); ?>
+			</p>
+			<form class="cronengine-connect" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cronengine_connect">
+				<?php wp_nonce_field( 'cronengine_connect' ); ?>
+				<button type="submit" class="cronengine-button"><?php esc_html_e( 'Connect to CronEngine', 'cronengine' ); ?></button>
+				<span class="cronengine-muted"><?php esc_html_e( 'Optional. Free account, no card needed.', 'cronengine' ); ?></span>
+			</form>
+			<p class="cronengine-muted">
+				<?php
+				printf(
+					/* translators: 1: privacy policy link, 2: terms link */
+					esc_html__( 'Connecting sends this site\'s address and name to CronEngine. See the %1$s and %2$s.', 'cronengine' ),
+					'<a href="' . esc_url( CRONENGINE_APP_URL . '/privacy-policy' ) . '" target="_blank" rel="noopener">' . esc_html__( 'privacy policy', 'cronengine' ) . '</a>',
+					'<a href="' . esc_url( CRONENGINE_APP_URL . '/terms' ) . '" target="_blank" rel="noopener">' . esc_html__( 'terms', 'cronengine' ) . '</a>'
+				);
+				?>
+			</p>
 		<?php
+		self::row_close();
 	}
 
 	/**
@@ -472,157 +481,158 @@ final class CronEngine_Admin {
 	 * @param string     $error  Why it could not be asked.
 	 */
 	private static function render_connected( $status, $error ) {
-		$job      = is_array( $status ) && isset( $status['job'] ) && is_array( $status['job'] ) ? $status['job'] : null;
-		$state    = CronEngine_State::get();
-		$overdue  = CronEngine_State::is_overdue();
-		$label    = CronEngine_State::label( isset( $status['site_url'] ) ? (string) $status['site_url'] : (string) $state['site_url'] );
+		$job   = is_array( $status ) && isset( $status['job'] ) && is_array( $status['job'] ) ? $status['job'] : null;
+		$state = CronEngine_State::get();
+		$label = CronEngine_State::label( isset( $status['site_url'] ) ? (string) $status['site_url'] : (string) $state['site_url'] );
+		$runs  = ! empty( $job['recent_runs'] ) ? $job['recent_runs'] : array();
 
-		if ( $overdue ) {
-			$badge = array( 'warning', __( 'Safety net on', 'cronengine' ) );
+		if ( CronEngine_State::is_overdue() ) {
+			$level = 'warning';
+			$title = __( 'CronEngine has stopped calling this site', 'cronengine' );
+			$text  = sprintf(
+				/* translators: %s: how long ago, for example "2 hours" */
+				__( 'The last call was %s ago. Nothing is skipped: until CronEngine calls again, WordPress does the work when someone visits.', 'cronengine' ),
+				human_time_diff( (int) $state['last_call'] )
+			);
 		} elseif ( null === $status ) {
-			$badge = array( 'neutral', __( 'Connected', 'cronengine' ) );
+			$level = 'neutral';
+			$title = __( 'Connected to CronEngine', 'cronengine' );
+			$text  = '';
 		} elseif ( null === $job ) {
-			$badge = array( 'error', __( 'No job in CronEngine', 'cronengine' ) );
+			$level = 'problem';
+			$title = __( 'The cron job of this site is gone', 'cronengine' );
+			$text  = __( 'It was deleted in CronEngine. Disconnect and connect again to create a new one.', 'cronengine' );
 		} elseif ( 'active' !== $job['status'] ) {
-			$badge = array( 'neutral', __( 'Paused in CronEngine', 'cronengine' ) );
+			$level = 'neutral';
+			$title = __( 'Paused in CronEngine', 'cronengine' );
+			$text  = __( 'CronEngine does not call this site now. Resume the job in CronEngine to run on time again.', 'cronengine' );
+		} elseif ( $runs && empty( $runs[0]['ok'] ) ) {
+			$level = 'warning';
+			$title = __( 'The last call to this site failed', 'cronengine' );
+			$text  = __( 'CronEngine tries again at the next time. If it keeps failing, look at the answers below.', 'cronengine' );
 		} else {
-			$badge = array( 'success', __( 'Running', 'cronengine' ) );
+			$level = 'good';
+			$title = __( 'CronEngine keeps this site on time', 'cronengine' );
+			if ( empty( $state['called'] ) ) {
+				$minutes = max( 1, (int) $state['interval'] );
+				/* translators: %d: number of minutes */
+				$text = sprintf( _n( 'The first call comes within %d minute.', 'The first call comes within %d minutes.', $minutes, 'cronengine' ), $minutes );
+			} else {
+				$text = sprintf(
+					/* translators: 1: the address of the site, 2: how long ago, for example "3 mins" */
+					__( '%1$s was last called %2$s ago. Your posts and tasks no longer wait for a visitor.', 'cronengine' ),
+					$label,
+					human_time_diff( (int) $state['last_call'] )
+				);
+			}
 		}
+
+		self::status_open( $level, $title );
+		foreach ( array_filter( array( $text, $error ) ) as $line ) {
+			echo '<p>' . esc_html( $line ) . '</p>';
+		}
+		if ( CronEngine_Cron::disabled_in_config() ) {
+			echo '<p class="cronengine-muted">' . esc_html__( 'Note: wp-config.php contains DISABLE_WP_CRON. While that line is there, WordPress cannot take over if CronEngine stops calling.', 'cronengine' ) . '</p>';
+		}
+		self::status_close();
+
+		if ( null !== $job ) {
+			self::render_interval( $status, $job );
+			if ( $runs ) {
+				self::render_runs( $runs );
+			}
+		}
+	}
+
+	private static function render_interval( array $status, array $job ) {
+		self::row_open( __( 'How often', 'cronengine' ) );
+
+		if ( null !== $job['interval_minutes'] && ! empty( $status['intervals'] ) ) :
+			?>
+			<form class="cronengine-segments" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="cronengine_interval">
+				<?php wp_nonce_field( 'cronengine_interval' ); ?>
+				<?php foreach ( $status['intervals'] as $option ) : ?>
+					<?php $current = (int) $option['minutes'] === (int) $job['interval_minutes']; ?>
+					<button type="submit" name="minutes" value="<?php echo esc_attr( (string) (int) $option['minutes'] ); ?>"
+						class="<?php echo $current ? 'is-current' : ''; ?>" aria-pressed="<?php echo $current ? 'true' : 'false'; ?>" <?php disabled( $current ); ?>
+						title="<?php echo esc_attr( self::runs_label( (int) $option['minutes'] ) ); ?>">
+						<?php echo esc_html( self::interval_label( (int) $option['minutes'] ) ); ?>
+					</button>
+				<?php endforeach; ?>
+			</form>
+			<?php
+		else :
+			echo '<p>' . esc_html__( 'This job\'s schedule was changed in CronEngine, so it is managed there.', 'cronengine' ) . '</p>';
+		endif;
 		?>
-		<div class="cronengine-card">
-			<div class="cronengine-head">
-				<div>
-					<p class="cronengine-eyebrow"><?php esc_html_e( 'Connected site', 'cronengine' ); ?></p>
-					<h2><?php echo esc_html( $label ); ?></h2>
-				</div>
-				<span class="cronengine-badge cronengine-badge-<?php echo esc_attr( $badge[0] ); ?>"><?php echo esc_html( $badge[1] ); ?></span>
-			</div>
-
-			<?php if ( '' !== $error ) : ?>
-				<p class="cronengine-alert"><?php echo esc_html( $error ); ?></p>
-			<?php endif; ?>
-
-			<?php if ( $overdue ) : ?>
-				<p class="cronengine-alert cronengine-alert-warning">
-					<?php
-					printf(
-						/* translators: %s: how long ago, for example "2 hours" */
-						esc_html__( 'CronEngine has not called this site for %s, so WordPress is running cron on visits again for now. It switches back as soon as CronEngine calls.', 'cronengine' ),
-						esc_html( human_time_diff( (int) $state['last_call'] ) )
-					);
-					?>
-				</p>
-			<?php endif; ?>
-
-			<?php if ( null !== $job ) : ?>
-				<dl class="cronengine-facts">
-					<div>
-						<dt><?php esc_html_e( 'Last run', 'cronengine' ); ?></dt>
-						<dd><?php echo esc_html( self::when( $job['last_run_at'], __( 'Not yet', 'cronengine' ) ) ); ?></dd>
-					</div>
-					<div>
-						<dt><?php esc_html_e( 'Next run', 'cronengine' ); ?></dt>
-						<dd><?php echo esc_html( self::when( $job['next_run_at'], '-' ) ); ?></dd>
-					</div>
-					<div>
-						<dt><?php esc_html_e( 'Plan', 'cronengine' ); ?></dt>
-						<dd><?php echo esc_html( isset( $status['plan']['name'] ) ? (string) $status['plan']['name'] : '-' ); ?></dd>
-					</div>
-				</dl>
-
-				<div class="cronengine-section">
-					<h3><?php esc_html_e( 'How often', 'cronengine' ); ?></h3>
-					<?php if ( null !== $job['interval_minutes'] && ! empty( $status['intervals'] ) ) : ?>
-						<form class="cronengine-segments" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-							<input type="hidden" name="action" value="cronengine_interval">
-							<?php wp_nonce_field( 'cronengine_interval' ); ?>
-							<?php foreach ( $status['intervals'] as $option ) : ?>
-								<?php $current = (int) $option['minutes'] === (int) $job['interval_minutes']; ?>
-								<button type="submit" name="minutes" value="<?php echo esc_attr( (string) (int) $option['minutes'] ); ?>"
-									class="<?php echo $current ? 'is-current' : ''; ?>" aria-pressed="<?php echo $current ? 'true' : 'false'; ?>" <?php disabled( $current ); ?>
-									title="<?php echo esc_attr( self::runs_label( (int) $option['minutes'] ) ); ?>">
-									<?php echo esc_html( self::interval_label( (int) $option['minutes'] ) ); ?>
-								</button>
-							<?php endforeach; ?>
-						</form>
-						<?php if ( ! empty( $status['plan']['upgrade_url'] ) && 1 !== (int) $status['intervals'][0]['minutes'] ) : ?>
-							<p class="cronengine-muted">
-								<?php esc_html_e( 'Faster intervals are on bigger plans.', 'cronengine' ); ?>
-								<a href="<?php echo esc_url( (string) $status['plan']['upgrade_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'See plans', 'cronengine' ); ?></a>
-							</p>
-						<?php endif; ?>
-					<?php else : ?>
-						<p class="cronengine-muted"><?php esc_html_e( 'This job\'s schedule was changed in CronEngine, so it is managed there.', 'cronengine' ); ?></p>
-					<?php endif; ?>
-				</div>
-
-				<?php if ( ! empty( $job['recent_runs'] ) ) : ?>
-					<div class="cronengine-section">
-						<h3><?php esc_html_e( 'Recent runs', 'cronengine' ); ?></h3>
-						<ul class="cronengine-runs">
-							<?php foreach ( $job['recent_runs'] as $run ) : ?>
-								<li class="<?php echo ! empty( $run['ok'] ) ? 'is-ok' : 'is-failed'; ?>">
-									<span class="cronengine-dot" aria-hidden="true"></span>
-									<span class="cronengine-run-when"><?php echo esc_html( self::when( $run['at'], '-' ) ); ?></span>
-									<span class="cronengine-run-meta">
-										<?php
-										echo esc_html(
-											trim(
-												( null !== $run['http_status'] ? 'HTTP ' . (int) $run['http_status'] : __( 'No answer', 'cronengine' ) )
-												. ( null !== $run['duration_ms'] ? ' · ' . (int) $run['duration_ms'] . ' ms' : '' )
-											)
-										);
-										?>
-									</span>
-								</li>
-							<?php endforeach; ?>
-						</ul>
-					</div>
-				<?php endif; ?>
-			<?php elseif ( is_array( $status ) ) : ?>
-				<p class="cronengine-alert"><?php esc_html_e( 'The cron job for this site was deleted in CronEngine. Disconnect and connect again to create a new one.', 'cronengine' ); ?></p>
-			<?php endif; ?>
-
-			<p class="cronengine-safety">
+			<p class="cronengine-muted">
 				<?php
-				if ( CronEngine_Cron::is_ours() && empty( $state['called'] ) ) {
-					$minutes = max( 1, (int) $state['interval'] );
-					printf(
-						/* translators: %d: number of minutes */
-						esc_html( _n( 'Page views no longer start cron. CronEngine\'s first call comes within %d minute.', 'Page views no longer start cron. CronEngine\'s first call comes within %d minutes.', $minutes, 'cronengine' ) ),
-						(int) $minutes
-					);
-				} elseif ( CronEngine_Cron::is_ours() ) {
-					printf(
-						/* translators: %s: how long ago, for example "3 mins" */
-						esc_html__( 'Page views no longer start cron. CronEngine last called this site %s ago.', 'cronengine' ),
-						esc_html( human_time_diff( (int) $state['last_call'] ) )
-					);
+				/* translators: %s: date and time */
+				echo esc_html( sprintf( __( 'Next call: %s.', 'cronengine' ), self::when( $job['next_run_at'], '-' ) ) );
+				if ( isset( $status['plan']['name'] ) ) {
+					/* translators: %s: the name of the plan, for example "Free" */
+					echo ' ' . esc_html( sprintf( __( 'Your plan: %s.', 'cronengine' ), (string) $status['plan']['name'] ) );
 				}
-				if ( CronEngine_Cron::disabled_in_config() ) {
-					echo ' ' . esc_html__( 'Note: wp-config.php sets DISABLE_WP_CRON, so the safety net cannot switch visitor cron back on while that line is there.', 'cronengine' );
-				}
-				?>
+				if ( ! empty( $status['plan']['upgrade_url'] ) && ! empty( $status['intervals'] ) && 1 !== (int) $status['intervals'][0]['minutes'] ) :
+					?>
+					<a href="<?php echo esc_url( (string) $status['plan']['upgrade_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'See faster plans', 'cronengine' ); ?></a>
+				<?php endif; ?>
 			</p>
-		</div>
-
-		<?php if ( null !== $job && ! empty( $job['manage_url'] ) ) : ?>
-			<div class="cronengine-card cronengine-more">
-				<div>
-					<h3><?php esc_html_e( 'Want more control?', 'cronengine' ); ?></h3>
-					<p><?php esc_html_e( 'Retries, Slack, Discord or webhook alerts, run history and your own schedule are all in CronEngine. Changes you make there show up here.', 'cronengine' ); ?></p>
-				</div>
-				<a class="button" href="<?php echo esc_url( (string) $job['manage_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open in CronEngine', 'cronengine' ); ?></a>
-			</div>
-		<?php endif; ?>
-
-		<form class="cronengine-disconnect" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
-			data-cronengine-confirm="<?php esc_attr_e( 'Disconnect this site? Its cron job in CronEngine is deleted, and WordPress goes back to running cron on visits.', 'cronengine' ); ?>">
-			<input type="hidden" name="action" value="cronengine_disconnect">
-			<?php wp_nonce_field( 'cronengine_disconnect' ); ?>
-			<button type="submit" class="button-link button-link-delete"><?php esc_html_e( 'Disconnect this site', 'cronengine' ); ?></button>
-		</form>
 		<?php
+		self::row_close();
+	}
+
+	private static function render_runs( array $runs ) {
+		self::row_open( __( 'Last calls', 'cronengine' ) );
+		?>
+			<table class="cronengine-table cronengine-runs">
+				<thead class="screen-reader-text">
+					<tr>
+						<th scope="col"><?php esc_html_e( 'Result', 'cronengine' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Time', 'cronengine' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Answer', 'cronengine' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php foreach ( $runs as $run ) : ?>
+						<tr>
+							<td class="<?php echo ! empty( $run['ok'] ) ? 'cronengine-ok' : 'cronengine-failed'; ?>"><?php echo esc_html( ! empty( $run['ok'] ) ? __( 'Worked', 'cronengine' ) : __( 'Failed', 'cronengine' ) ); ?></td>
+							<td><?php echo esc_html( self::when( $run['at'], '-' ) ); ?></td>
+							<td class="cronengine-muted">
+								<?php
+								echo esc_html(
+									( null !== $run['http_status'] ? 'HTTP ' . (int) $run['http_status'] : __( 'No answer', 'cronengine' ) )
+									. ( null !== $run['duration_ms'] ? ', ' . number_format_i18n( (int) $run['duration_ms'] ) . ' ms' : '' )
+								);
+								?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php
+		self::row_close();
+	}
+
+	/** Last on a connected site: more settings, and the way out. */
+	private static function render_account( $status ) {
+		$manage = isset( $status['job']['manage_url'] ) ? (string) $status['job']['manage_url'] : '';
+
+		self::row_open( __( 'Your CronEngine account', 'cronengine' ) );
+		if ( '' !== $manage ) :
+			?>
+			<p><?php esc_html_e( 'Slack, Discord and webhook alerts, retries and the full history are in CronEngine. Changes you make there show up here.', 'cronengine' ); ?></p>
+			<p><a class="button" href="<?php echo esc_url( $manage ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open in CronEngine', 'cronengine' ); ?></a></p>
+		<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+				data-cronengine-confirm="<?php esc_attr_e( 'Disconnect this site? Its cron job in CronEngine is deleted, and your posts and tasks wait for a visitor again.', 'cronengine' ); ?>">
+				<input type="hidden" name="action" value="cronengine_disconnect">
+				<?php wp_nonce_field( 'cronengine_disconnect' ); ?>
+				<button type="submit" class="button-link button-link-delete"><?php esc_html_e( 'Disconnect this site', 'cronengine' ); ?></button>
+			</form>
+		<?php
+		self::row_close();
 	}
 
 	private static function notice( $key ) {
@@ -631,20 +641,20 @@ final class CronEngine_Admin {
 		$detail = is_string( $message ) ? $message : '';
 
 		$notices = array(
-			'connected'         => array( 'success', __( 'Connected. CronEngine now runs WP-Cron for this site. Want retries or Slack alerts? Use Open in CronEngine below.', 'cronengine' ) ),
+			'connected'         => array( 'success', __( 'Connected. CronEngine now runs your scheduled posts and tasks on time.', 'cronengine' ) ),
 			'published'         => array( 'success', '' !== $detail ? $detail : __( 'Published.', 'cronengine' ) ),
 			'publish_none'      => array( 'warning', __( 'Nothing was published. The post was published already, or another plugin stopped it.', 'cronengine' ) ),
 			'auto_on'           => array( 'success', __( 'Scheduled posts that miss their time are now published automatically.', 'cronengine' ) ),
 			'auto_off'          => array( 'success', __( 'Missed posts are no longer published automatically.', 'cronengine' ) ),
-			'cron_started'      => array( 'success', __( 'WordPress is working through the overdue tasks now. Reload this page in a minute.', 'cronengine' ) ),
-			'cron_failed'       => array( 'error', '' !== $detail ? $detail : __( 'Could not start the overdue tasks.', 'cronengine' ) ),
+			'cron_started'      => array( 'success', __( 'WordPress is working through the late tasks now. Reload this page in a minute.', 'cronengine' ) ),
+			'cron_failed'       => array( 'error', '' !== $detail ? $detail : __( 'Could not start the late tasks.', 'cronengine' ) ),
 			'checked'           => array( 'success', __( 'Checked again.', 'cronengine' ) ),
 			'saved'             => array( 'success', __( 'Interval saved.', 'cronengine' ) ),
-			'disconnected'      => array( 'success', __( 'Disconnected. The cron job was deleted in CronEngine and WordPress runs cron on visits again.', 'cronengine' ) ),
+			'disconnected'      => array( 'success', __( 'Disconnected. Your posts and tasks wait for a visitor again, as in any WordPress site.', 'cronengine' ) ),
 			'forgotten'         => array( 'warning', __( 'The connection was removed from this site. If the cron job still exists in CronEngine, delete it under Settings, Connected sites.', 'cronengine' ) ),
 			'cancelled'         => array( 'info', __( 'Nothing was connected.', 'cronengine' ) ),
 			'expired'           => array( 'error', __( 'That connection attempt expired or did not start here. Click Connect to CronEngine to try again.', 'cronengine' ) ),
-			'revoked'           => array( 'warning', __( 'This site was disconnected in CronEngine, so WordPress runs cron on visits again. Connect again to switch back.', 'cronengine' ) ),
+			'revoked'           => array( 'warning', __( 'This site was disconnected in CronEngine, so your posts and tasks wait for a visitor again. Connect again to switch back.', 'cronengine' ) ),
 			'error'             => array( 'error', '' !== $detail ? $detail : __( 'Something went wrong. Please try again.', 'cronengine' ) ),
 			'disconnect_failed' => array( 'error', '' !== $detail ? $detail : __( 'Could not disconnect. Please try again.', 'cronengine' ) ),
 			'copy_cleared'      => array( 'success', __( 'The copied connection was removed from this site. The site it was copied from is still connected.', 'cronengine' ) ),

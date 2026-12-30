@@ -3,7 +3,7 @@
  * Plugin Name:       CronEngine: Missed Schedule Fix and Cron Scheduler
  * Plugin URI:        https://cronengine.com/wordpress-cron
  * Description:       Publishes scheduled posts that missed their time, shows which cron tasks are late and why, and can run WP-Cron on a real schedule.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            CronEngine
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CRONENGINE_VERSION', '1.1.0' );
+define( 'CRONENGINE_VERSION', '1.1.1' );
 define( 'CRONENGINE_FILE', __FILE__ );
 define( 'CRONENGINE_DIR', plugin_dir_path( __FILE__ ) );
 

@@ -272,8 +272,8 @@ final class CronEngine_Health {
 		if ( CronEngine_Cron::is_ours() ) {
 			return $verdict(
 				'good',
-				__( 'Cron runs on a real schedule', 'cronengine' ),
-				__( 'CronEngine calls this site on time, whether or not anyone visits.', 'cronengine' )
+				__( 'CronEngine keeps this site on time', 'cronengine' ),
+				__( 'It calls this site on a schedule, so posts and tasks do not wait for a visitor.', 'cronengine' )
 			);
 		}
 
@@ -281,7 +281,7 @@ final class CronEngine_Health {
 			return $verdict(
 				'warning',
 				__( 'CronEngine has stopped calling this site', 'cronengine' ),
-				__( 'WordPress is running cron on visits again for now, so nothing is skipped.', 'cronengine' ),
+				__( 'Nothing is skipped: until it calls again, WordPress does the work when someone visits.', 'cronengine' ),
 				__( 'Check the job in CronEngine, and that this site answers requests to wp-cron.php.', 'cronengine' )
 			);
 		}
@@ -294,15 +294,15 @@ final class CronEngine_Health {
 			if ( ! $is_late ) {
 				return $verdict(
 					'good',
-					__( 'Cron runs on time', 'cronengine' ),
-					__( 'wp-config.php turns off cron on visits (DISABLE_WP_CRON), and something else, such as a cron job at your host, runs it on time.', 'cronengine' )
+					__( 'Your scheduled posts and tasks run on time', 'cronengine' ),
+					__( 'They do not depend on visitors: something else, such as a cron job at your host, starts them (DISABLE_WP_CRON in wp-config.php).', 'cronengine' )
 				);
 			}
 
 			return $verdict(
 				'problem',
-				__( 'Cron is turned off, and nothing runs it on time', 'cronengine' ),
-				__( 'wp-config.php has the line DISABLE_WP_CRON, so visits do not start cron. The cron job that should do it instead is missing or runs too rarely.', 'cronengine' ),
+				__( 'Nothing starts your scheduled posts and tasks on time', 'cronengine' ),
+				__( 'Visitors no longer start them, because wp-config.php contains the line DISABLE_WP_CRON. The cron job that should do it instead is missing or runs too rarely.', 'cronengine' ),
 				__( 'Remove that line from wp-config.php, or have wp-cron.php called on a schedule.', 'cronengine' ),
 				true
 			);
@@ -317,50 +317,50 @@ final class CronEngine_Health {
 		if ( $is_late ) {
 			return $verdict(
 				'warning',
-				__( 'Cron runs late on this site', 'cronengine' ),
+				__( 'Your scheduled posts and tasks run late', 'cronengine' ),
 				$worst >= self::LATE_AFTER
 					? sprintf(
 						/* translators: %s: a length of time, for example "3 hours" */
-						__( 'WordPress only starts cron when a visit reaches it. In the last 7 days, tasks waited up to %s because nobody came by, or because a page cache answered the visits.', 'cronengine' ),
+						__( 'WordPress only looks at the clock when someone visits. In the last 7 days something waited up to %s, because nobody came by or because a page cache answered instead.', 'cronengine' ),
 						human_time_diff( 0, $worst )
 					)
-					: __( 'WordPress only starts cron when a visit reaches it, and some tasks are waiting for one.', 'cronengine' ),
-				__( 'Have wp-cron.php called on a schedule, so tasks no longer wait for a visitor.', 'cronengine' ),
+					: __( 'WordPress only looks at the clock when someone visits, and some tasks are waiting for that now.', 'cronengine' ),
+				__( 'Let something call your site on a schedule, so nothing waits for a visitor.', 'cronengine' ),
 				true
 			);
 		}
 
 		return $verdict(
 			'good',
-			__( 'Cron keeps up', 'cronengine' ),
-			__( 'No task waited long in the last 7 days. WordPress starts cron when someone visits, so this can change in quiet hours.', 'cronengine' )
+			__( 'Your scheduled posts and tasks run on time', 'cronengine' ),
+			__( 'Nothing has run late so far. WordPress only looks at the clock when someone visits, so in quiet hours a post can still be late.', 'cronengine' )
 		);
 	}
 
 	/** The site cannot call itself, so a visit cannot start cron. */
 	private static function unreachable( $verdict, array $loopback ) {
-		$title = __( 'Visits cannot start cron on this site', 'cronengine' );
+		$title = __( 'Your site cannot start its scheduled posts and tasks', 'cronengine' );
 
 		switch ( $loopback['reason'] ) {
 			case 'password':
 				return $verdict(
 					'problem',
 					$title,
-					__( 'WordPress starts cron by calling its own wp-cron.php, but a password protects this site (HTTP 401).', 'cronengine' ),
+					__( 'WordPress does that by calling its own file wp-cron.php, but a password protects this site (HTTP 401).', 'cronengine' ),
 					__( 'Leave wp-cron.php out of the password protection. An outside service needs the same, or the user name and password.', 'cronengine' )
 				);
 			case 'blocked':
 				return $verdict(
 					'problem',
 					$title,
-					__( 'WordPress starts cron by calling its own wp-cron.php, but a firewall or security plugin refuses it (HTTP 403).', 'cronengine' ),
+					__( 'WordPress does that by calling its own file wp-cron.php, but a firewall or security plugin refuses it (HTTP 403).', 'cronengine' ),
 					__( 'Allow requests to wp-cron.php in your security plugin, or ask your host.', 'cronengine' )
 				);
 			case 'other_page':
 				return $verdict(
 					'problem',
 					$title,
-					__( 'WordPress starts cron by calling its own wp-cron.php, but another page answers, such as a login or maintenance page.', 'cronengine' ),
+					__( 'WordPress does that by calling its own file wp-cron.php, but another page answers, such as a login or maintenance page.', 'cronengine' ),
 					__( 'Leave wp-cron.php out of your login, maintenance or coming soon page.', 'cronengine' )
 				);
 			case 'status':
@@ -369,7 +369,7 @@ final class CronEngine_Health {
 					$title,
 					sprintf(
 						/* translators: %s: the answer of the server, for example "HTTP 500" */
-						__( 'WordPress starts cron by calling its own wp-cron.php, but that answers with an error (%s).', 'cronengine' ),
+						__( 'WordPress does that by calling its own file wp-cron.php, but that answers with an error (%s).', 'cronengine' ),
 						$loopback['detail']
 					),
 					__( 'Look in the error log of your site, or ask your host.', 'cronengine' )
@@ -381,7 +381,7 @@ final class CronEngine_Health {
 					$title,
 					sprintf(
 						/* translators: %s: the error WordPress reported */
-						__( 'WordPress starts cron by calling its own wp-cron.php, but this server could not reach it: %s', 'cronengine' ),
+						__( 'WordPress does that by calling its own file wp-cron.php, but this server could not reach it: %s', 'cronengine' ),
 						$loopback['detail']
 					),
 					__( 'Ask your host to allow the site to call itself, or have wp-cron.php called from outside.', 'cronengine' ),

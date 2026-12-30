@@ -4,7 +4,7 @@ Tags: missed schedule, scheduled posts, cron, wp-cron, scheduler
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,12 +122,17 @@ Some security plugins and firewalls block it. Allow requests with the user agent
 
 == Screenshots ==
 
-1. How cron runs on your site, and the posts that missed their schedule.
-2. Every scheduled task, with the overdue ones first.
-3. Optional: connect your site and pick how often cron runs.
-4. When connected: the last run, the next run and recent results.
+1. Posts that missed their schedule, with Publish now, and why it happened.
+2. When all is well: one answer, and the rest folded away.
+3. Every scheduled task, with the late ones first.
+4. When connected: how often your site is called, and the last results.
 
 == Changelog ==
+
+= 1.1.1 =
+* Changed: the page under Tools, CronEngine is simpler. It starts with one plain answer, and the list of tasks is folded away unless something is late.
+* Changed: clearer words, without terms you need to look up.
+* Changed: when the last call from CronEngine failed, the page says so at the top.
 
 = 1.1.0 =
 * New: works without an account.
@@ -152,6 +157,9 @@ Some security plugins and firewalls block it. Allow requests with the user agent
 * First release.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+A simpler, clearer page under Tools, CronEngine.
 
 = 1.1.0 =
 Fixes "Missed schedule": publish late posts with one click or automatically, and see why cron runs late. No account needed.
