@@ -1,4 +1,4 @@
-/* CronEngine admin page: ask before disconnecting. */
+/* CronEngine admin page: ask before anything that is hard to undo. */
 ( function () {
 	document.querySelectorAll( 'form[data-cronengine-confirm]' ).forEach( function ( form ) {
 		form.addEventListener( 'submit', function ( event ) {

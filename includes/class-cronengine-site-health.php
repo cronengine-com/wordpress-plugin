@@ -1,6 +1,7 @@
 <?php
 /**
- * A Site Health check (Tools, Site Health) for how WP-Cron is run.
+ * A Site Health check (Tools, Site Health): whether scheduled posts and tasks
+ * run on time here. It says what is wrong, never that a service is missing.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -15,7 +16,7 @@ final class CronEngine_Site_Health {
 
 	public static function register( $tests ) {
 		$tests['direct']['cronengine'] = array(
-			'label' => __( 'How WP-Cron is run', 'cronengine' ),
+			'label' => __( 'Scheduled posts and tasks', 'cronengine' ),
 			'test'  => array( __CLASS__, 'test' ),
 		);
 
@@ -23,55 +24,37 @@ final class CronEngine_Site_Health {
 	}
 
 	public static function test() {
-		$result = array(
-			'test'    => 'cronengine',
-			'badge'   => array(
+		// Without a request: WordPress has its own test for that on this screen.
+		$verdict = CronEngine_Health::verdict();
+		$missed  = count( CronEngine_Posts::missed() );
+		$good    = 'good' === $verdict['level'] && 0 === $missed;
+
+		$text = '';
+		if ( $missed > 0 ) {
+			$text .= '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: number of posts */
+					_n( '%s scheduled post missed its time and is still not published.', '%s scheduled posts missed their time and are still not published.', $missed, 'cronengine' ),
+					number_format_i18n( $missed )
+				)
+			) . '</p>';
+		}
+		$text .= '<p>' . esc_html( trim( $verdict['text'] . ' ' . $verdict['fix'] ) ) . '</p>';
+
+		return array(
+			'test'        => 'cronengine',
+			'badge'       => array(
 				'label' => __( 'Performance', 'cronengine' ),
-				'color' => 'blue',
+				'color' => $good ? 'blue' : 'orange',
 			),
-			'actions' => sprintf(
+			'status'      => $good ? 'good' : 'recommended',
+			'label'       => $missed > 0 ? __( 'Scheduled posts missed their time', 'cronengine' ) : $verdict['title'],
+			'description' => $text,
+			'actions'     => $good ? '' : sprintf(
 				'<p><a href="%s">%s</a></p>',
 				esc_url( add_query_arg( 'page', 'cronengine', admin_url( 'tools.php' ) ) ),
-				esc_html__( 'Open CronEngine', 'cronengine' )
+				esc_html__( 'See the details', 'cronengine' )
 			),
-		);
-
-		if ( CronEngine_Cron::is_ours() ) {
-			return $result + array(
-				'status'      => 'good',
-				'label'       => __( 'WP-Cron is run on a schedule by CronEngine', 'cronengine' ),
-				'description' => '<p>' . esc_html__( 'Scheduled tasks run on time, whether or not anyone visits the site.', 'cronengine' ) . '</p>',
-			);
-		}
-
-		if ( CronEngine_State::is_copy() ) {
-			return $result + array(
-				'status'      => 'recommended',
-				'label'       => __( 'This site is a copy of another site connected to CronEngine', 'cronengine' ),
-				'description' => '<p>' . esc_html(
-					sprintf(
-						/* translators: %s: the address the site was copied from */
-						__( 'Its CronEngine connection belongs to %s, so here WordPress runs cron on visits. Connect this site to give it its own schedule.', 'cronengine' ),
-						CronEngine_State::connected_label()
-					)
-				) . '</p>',
-			);
-		}
-
-		if ( CronEngine_State::is_connected() ) {
-			$result['badge']['color'] = 'orange';
-
-			return $result + array(
-				'status'      => 'recommended',
-				'label'       => __( 'CronEngine has stopped calling this site', 'cronengine' ),
-				'description' => '<p>' . esc_html__( 'WordPress is running cron on visits again for now, so nothing is skipped. Check the job in CronEngine, or that this site answers requests to wp-cron.php.', 'cronengine' ) . '</p>',
-			);
-		}
-
-		return $result + array(
-			'status'      => 'recommended',
-			'label'       => __( 'WP-Cron only runs when someone visits', 'cronengine' ),
-			'description' => '<p>' . esc_html__( 'Scheduled posts, emails and backups can run late on a quiet site. Connect CronEngine to run them on a real schedule.', 'cronengine' ) . '</p>',
 		);
 	}
 }

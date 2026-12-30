@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       CronEngine: Real Cron Scheduler
+ * Plugin Name:       CronEngine: Missed Schedule Fix and Cron Scheduler
  * Plugin URI:        https://cronengine.com/wordpress-cron
- * Description:       Runs WP-Cron on a real schedule. CronEngine calls your site on time, so scheduled posts, emails and backups no longer wait for a visitor.
- * Version:           1.0.2
+ * Description:       Publishes scheduled posts that missed their time, shows which cron tasks are late and why, and can run WP-Cron on a real schedule.
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            CronEngine
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CRONENGINE_VERSION', '1.0.2' );
+define( 'CRONENGINE_VERSION', '1.1.0' );
 define( 'CRONENGINE_FILE', __FILE__ );
 define( 'CRONENGINE_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -29,14 +29,22 @@ if ( ! defined( 'CRONENGINE_APP_URL' ) ) {
 require_once CRONENGINE_DIR . 'includes/class-cronengine-state.php';
 require_once CRONENGINE_DIR . 'includes/class-cronengine-api.php';
 require_once CRONENGINE_DIR . 'includes/class-cronengine-cron.php';
+require_once CRONENGINE_DIR . 'includes/class-cronengine-health.php';
+require_once CRONENGINE_DIR . 'includes/class-cronengine-posts.php';
 
 // Runs on every request, as early as a plugin can, because the visitor
 // trigger it removes is hooked to `init`.
 CronEngine_Cron::boot();
+CronEngine_Health::boot();
+CronEngine_Posts::boot();
+
+register_activation_hook( __FILE__, array( 'CronEngine_Posts', 'activate' ) );
 
 if ( is_admin() ) {
 	require_once CRONENGINE_DIR . 'includes/class-cronengine-admin.php';
+	require_once CRONENGINE_DIR . 'includes/class-cronengine-tools.php';
 	CronEngine_Admin::boot();
+	CronEngine_Tools::boot();
 }
 
 require_once CRONENGINE_DIR . 'includes/class-cronengine-site-health.php';

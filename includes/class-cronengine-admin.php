@@ -1,8 +1,8 @@
 <?php
 /**
  * Tools, CronEngine: connect, see how cron is running, change the interval,
- * disconnect. Plus one dismissible reminder on the Dashboard and Plugins
- * screens until the site is connected.
+ * disconnect. What works without an account (the verdict, missed posts and
+ * scheduled tasks) is in class-cronengine-tools.php.
  *
  * Connecting works like "sign in with" on other sites. The admin is sent to
  * CronEngine with a random `state` and a PKCE challenge, signs in or signs up
@@ -20,7 +20,6 @@ final class CronEngine_Admin {
 	const CAPABILITY  = 'manage_options';
 	const PENDING     = 'cronengine_connect_';
 	const MESSAGE     = 'cronengine_message_';
-	const DISMISSED   = 'cronengine_notice_dismissed';
 
 	/** @var string */
 	private static $hook = '';
@@ -28,14 +27,12 @@ final class CronEngine_Admin {
 	public static function boot() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
-		add_action( 'admin_notices', array( __CLASS__, 'reminder' ) );
 
 		add_action( 'admin_post_cronengine_connect', array( __CLASS__, 'start_connect' ) );
 		add_action( 'admin_post_cronengine_interval', array( __CLASS__, 'change_interval' ) );
 		add_action( 'admin_post_cronengine_disconnect', array( __CLASS__, 'disconnect' ) );
 		add_action( 'admin_post_cronengine_moved', array( __CLASS__, 'moved' ) );
 		add_action( 'admin_post_cronengine_forget', array( __CLASS__, 'forget' ) );
-		add_action( 'admin_post_cronengine_dismiss', array( __CLASS__, 'dismiss' ) );
 
 		add_filter( 'allowed_redirect_hosts', array( __CLASS__, 'allow_cronengine_redirect' ) );
 		// WordPress strips these from the address bar after the page loads, so
@@ -84,7 +81,7 @@ final class CronEngine_Admin {
 	public static function action_links( $links ) {
 		array_unshift(
 			$links,
-			sprintf( '<a href="%s">%s</a>', esc_url( self::page_url() ), esc_html__( 'Settings', 'cronengine' ) )
+			sprintf( '<a href="%s">%s</a>', esc_url( self::page_url() ), esc_html__( 'Open', 'cronengine' ) )
 		);
 
 		return $links;
@@ -217,6 +214,7 @@ final class CronEngine_Admin {
 	public static function change_interval() {
 		self::guard( 'cronengine_interval' );
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked it.
 		$minutes = isset( $_POST['minutes'] ) ? absint( wp_unslash( $_POST['minutes'] ) ) : 0;
 		$result  = CronEngine_Api::set_interval( $minutes );
 
@@ -260,18 +258,8 @@ final class CronEngine_Admin {
 		self::back( 'forgotten' );
 	}
 
-	public static function dismiss() {
-		self::guard( 'cronengine_dismiss' );
-
-		update_user_meta( get_current_user_id(), self::DISMISSED, 1 );
-
-		$back = wp_get_referer();
-		wp_safe_redirect( $back ? $back : admin_url() );
-		exit;
-	}
-
 	/** Capability and nonce, for every form on the page. */
-	private static function guard( $action ) {
+	public static function guard( $action ) {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
 			wp_die( esc_html__( 'You are not allowed to manage CronEngine.', 'cronengine' ) );
 		}
@@ -288,57 +276,14 @@ final class CronEngine_Admin {
 		self::back( 'error', $result['message'] );
 	}
 
-	/** Back to the page with a notice, and an optional message from CronEngine. */
-	private static function back( $notice, $message = '' ) {
+	/** Back to the page with a notice, and an optional message to show in it. */
+	public static function back( $notice, $message = '' ) {
 		if ( '' !== $message ) {
 			set_transient( self::MESSAGE . get_current_user_id(), $message, MINUTE_IN_SECONDS );
 		}
 
 		wp_safe_redirect( self::page_url( array( 'cronengine_notice' => $notice ) ) );
 		exit;
-	}
-
-	// ---------------------------------------------------------------------
-	// Reminder
-	// ---------------------------------------------------------------------
-
-	/** One reminder to connect, on the Dashboard and Plugins screens only. */
-	public static function reminder() {
-		$screen = get_current_screen();
-		if ( ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
-			return;
-		}
-		if ( ! current_user_can( self::CAPABILITY ) || CronEngine_State::is_connected() ) {
-			return;
-		}
-		if ( get_user_meta( get_current_user_id(), self::DISMISSED, true ) ) {
-			return;
-		}
-
-		$dismiss = wp_nonce_url( admin_url( 'admin-post.php?action=cronengine_dismiss' ), 'cronengine_dismiss' );
-		?>
-		<div class="notice notice-info">
-			<p>
-				<?php if ( CronEngine_State::is_copy() ) : ?>
-					<strong><?php esc_html_e( 'This site is a copy.', 'cronengine' ); ?></strong>
-					<?php
-					printf(
-						/* translators: %s: the address the site was copied from, for example "example.com" */
-						esc_html__( 'Its CronEngine connection belongs to %s, so here WordPress runs cron on visits. Connect this site to give it its own schedule.', 'cronengine' ),
-						'<strong>' . esc_html( CronEngine_State::connected_label() ) . '</strong>'
-					);
-					?>
-				<?php else : ?>
-					<strong><?php esc_html_e( 'CronEngine is installed.', 'cronengine' ); ?></strong>
-					<?php esc_html_e( 'Connect it to run WP-Cron on a real schedule instead of waiting for visitors.', 'cronengine' ); ?>
-				<?php endif; ?>
-			</p>
-			<p>
-				<a class="button button-primary" href="<?php echo esc_url( self::page_url() ); ?>"><?php esc_html_e( 'Set up CronEngine', 'cronengine' ); ?></a>
-				<a class="button-link" style="margin-left: 10px;" href="<?php echo esc_url( $dismiss ); ?>"><?php esc_html_e( 'Dismiss', 'cronengine' ); ?></a>
-			</p>
-		</div>
-		<?php
 	}
 
 	// ---------------------------------------------------------------------
@@ -389,6 +334,19 @@ final class CronEngine_Admin {
 		} elseif ( CronEngine_State::is_copy() ) {
 			self::render_copy();
 		} else {
+			CronEngine_Tools::render_verdict();
+		}
+
+		// Connecting is offered last, or earlier when it solves what is wrong here.
+		$offer = '' === CronEngine_State::stored_key();
+		$early = $offer && CronEngine_Health::verdict()['cure'];
+
+		CronEngine_Tools::render_posts();
+		if ( $early ) {
+			self::render_intro();
+		}
+		CronEngine_Tools::render_events();
+		if ( $offer && ! $early ) {
 			self::render_intro();
 		}
 
@@ -466,9 +424,9 @@ final class CronEngine_Admin {
 	private static function render_intro() {
 		?>
 		<div class="cronengine-card cronengine-intro">
-			<h2><?php esc_html_e( 'Run WP-Cron on a real schedule.', 'cronengine' ); ?></h2>
+			<h2><?php esc_html_e( 'Run cron on a real schedule', 'cronengine' ); ?></h2>
 			<p class="cronengine-lead">
-				<?php esc_html_e( 'CronEngine calls your site every few minutes, so scheduled posts, emails and backups run on time, even when nobody visits.', 'cronengine' ); ?>
+				<?php esc_html_e( 'Optional. Connect a free CronEngine account and it calls your site every few minutes, so scheduled posts, emails and backups run on time, even when nobody visits.', 'cronengine' ); ?>
 			</p>
 
 			<div class="cronengine-features">
@@ -674,6 +632,13 @@ final class CronEngine_Admin {
 
 		$notices = array(
 			'connected'         => array( 'success', __( 'Connected. CronEngine now runs WP-Cron for this site. Want retries or Slack alerts? Use Open in CronEngine below.', 'cronengine' ) ),
+			'published'         => array( 'success', '' !== $detail ? $detail : __( 'Published.', 'cronengine' ) ),
+			'publish_none'      => array( 'warning', __( 'Nothing was published. The post was published already, or another plugin stopped it.', 'cronengine' ) ),
+			'auto_on'           => array( 'success', __( 'Scheduled posts that miss their time are now published automatically.', 'cronengine' ) ),
+			'auto_off'          => array( 'success', __( 'Missed posts are no longer published automatically.', 'cronengine' ) ),
+			'cron_started'      => array( 'success', __( 'WordPress is working through the overdue tasks now. Reload this page in a minute.', 'cronengine' ) ),
+			'cron_failed'       => array( 'error', '' !== $detail ? $detail : __( 'Could not start the overdue tasks.', 'cronengine' ) ),
+			'checked'           => array( 'success', __( 'Checked again.', 'cronengine' ) ),
 			'saved'             => array( 'success', __( 'Interval saved.', 'cronengine' ) ),
 			'disconnected'      => array( 'success', __( 'Disconnected. The cron job was deleted in CronEngine and WordPress runs cron on visits again.', 'cronengine' ) ),
 			'forgotten'         => array( 'warning', __( 'The connection was removed from this site. If the cron job still exists in CronEngine, delete it under Settings, Connected sites.', 'cronengine' ) ),
@@ -740,6 +705,11 @@ final class CronEngine_Admin {
 			return $empty;
 		}
 
+		return self::date( $timestamp );
+	}
+
+	/** A moment, in this site's timezone and format. */
+	public static function date( $timestamp ) {
 		return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
 	}
 
